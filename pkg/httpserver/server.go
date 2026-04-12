@@ -20,14 +20,12 @@ type Server struct {
 
 type Option func(*Server)
 
-// Port sets server address port
 func Port(port string) Option {
 	return func(s *Server) {
 		s.addr = ":" + port
 	}
 }
 
-// Timeout adds middleware timeout
 func Timeout(timeout time.Duration) Option {
 	return func(s *Server) {
 		if s.App != nil {
@@ -36,7 +34,6 @@ func Timeout(timeout time.Duration) Option {
 	}
 }
 
-// New creates base server (NO handler yet)
 func New(log logger.ZapLogger, opts ...Option) *Server {
 	s := &Server{
 		logger:  log,

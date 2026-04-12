@@ -78,7 +78,6 @@ func (s *Scanner) runOnce(ctx context.Context) {
 	}
 
 	for _, repo := range repos {
-		// isolate each repo so one failure doesn't break the loop
 		if err := s.processRepo(ctx, repo); err != nil {
 			s.logger.Error("repo processing failed",
 				logger.String("owner", repo.Owner),
@@ -95,12 +94,10 @@ func (s *Scanner) processRepo(ctx context.Context, repo entity.Repository) error
 		return fmt.Errorf("github fetch: %w", err)
 	}
 
-	// no releases yet
 	if tag == "" {
 		return nil
 	}
 
-	// no change
 	if tag == repo.LastSeenTag {
 		return nil
 	}
