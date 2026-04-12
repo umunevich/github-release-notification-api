@@ -1,0 +1,16 @@
+{
+    "makefile.configureOnOpen": false,
+    "sqltools.connections": [
+        {
+            "ssh": "Disabled",
+            "previewLimit": 50,
+            "server": "localhost",
+            "port": 5432,
+            "askForPassword": true,
+            "driver": "PostgreSQL",
+            "name": "localhost",
+            "database": "github_release_notifier",
+            "username": "github_release_notifier"
+        }
+    ]
+}

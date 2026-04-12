@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS uq_idx_repositories_full_name;
