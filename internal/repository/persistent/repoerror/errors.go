@@ -22,7 +22,7 @@ func (r *RepoError) Error() string {
 }
 
 func (r *RepoError) Unwrap() error {
-	return fmt.Errorf("%s %w", r.Message, r.Err)
+	return fmt.Errorf("%s: %w", r.Message, r.Err)
 }
 
 func NotCreated(err error, msg string) error {
