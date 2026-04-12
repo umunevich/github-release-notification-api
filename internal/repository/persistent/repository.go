@@ -2,12 +2,11 @@ package persistent
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/umunevich/github-release-notification-api/internal/entity"
-	usecase "github.com/umunevich/github-release-notification-api/internal/usecase/subscribe"
+	"github.com/umunevich/github-release-notification-api/internal/repository/persistent/repoerror"
 	"github.com/umunevich/github-release-notification-api/pkg/postgres"
 )
 
@@ -21,14 +20,7 @@ func NewRepository(pg *postgres.Postgres) *Repository {
 	}
 }
 
-type Repo struct {
-	ID          string
-	Owner       string
-	Name        string
-	LastSeenTag string
-}
-
-func (r *Repository) GetID(ctx context.Context, owner, name string) (string, error) {
+func (r *Repository) GetId(ctx context.Context, owner, name string) (string, error) {
 	query := `
 		SELECT id
 		FROM repositories
@@ -42,14 +34,14 @@ func (r *Repository) GetID(ctx context.Context, owner, name string) (string, err
 		if err == pgx.ErrNoRows {
 			return "", nil
 		}
-		return "", fmt.Errorf("Repository.GetID: %w", err)
+		return "", repoerror.NotSelected(err, "Repository.GetId")
 	}
 
 	return id, nil
 }
 
-func (r *Repository) FindOrCreate(ctx context.Context, repo usecase.Repository) (string, error) {
-	id, err := r.GetID(ctx, repo.Owner, repo.Name)
+func (r *Repository) FindOrCreate(ctx context.Context, repo entity.Repository) (string, error) {
+	id, err := r.GetId(ctx, repo.Owner, repo.Name)
 	if err != nil {
 		return "", err
 	}
@@ -61,7 +53,7 @@ func (r *Repository) FindOrCreate(ctx context.Context, repo usecase.Repository) 
 	return r.Create(ctx, repo)
 }
 
-func (r *Repository) Create(ctx context.Context, repo usecase.Repository) (string, error) {
+func (r *Repository) Create(ctx context.Context, repo entity.Repository) (string, error) {
 	query := `
 		INSERT INTO repositories (owner, name, last_seen_tag)
 		VALUES ($1, $2, $3)
@@ -78,7 +70,7 @@ func (r *Repository) Create(ctx context.Context, repo usecase.Repository) (strin
 	).Scan(&id)
 
 	if err != nil {
-		return "", fmt.Errorf("Repository.Create: %w", err)
+		return "", repoerror.NotCreated(err, "Repository.Create")
 	}
 
 	return id, nil
@@ -92,7 +84,7 @@ func (r *Repository) GetAll(ctx context.Context) ([]entity.Repository, error) {
 
 	rows, err := r.pool.Query(ctx, query)
 	if err != nil {
-		return nil, fmt.Errorf("Repository.GetAll: %w", err)
+		return nil, repoerror.NotSelected(err, "Repository.GetAll")
 	}
 	defer rows.Close()
 
@@ -103,10 +95,9 @@ func (r *Repository) GetAll(ctx context.Context) ([]entity.Repository, error) {
 
 		err := rows.Scan(&repo.Id, &repo.Owner, &repo.Name, &repo.LastSeenTag)
 		if err != nil {
-			return nil, fmt.Errorf("Repository.GetAll scan: %w", err)
+			return nil, repoerror.ScanIssue(err, "Repository.GetAll")
 		}
 
-		// optionally store id if your struct has it
 		repos = append(repos, repo)
 	}
 
@@ -122,7 +113,7 @@ func (r *Repository) UpdateLastSeen(ctx context.Context, id, tag string) error {
 
 	_, err := r.pool.Exec(ctx, query, tag, id)
 	if err != nil {
-		return fmt.Errorf("Repository.UpdateLastSeen: %w", err)
+		return repoerror.NotUpdated(err, "Repository.UpdateLastSeen")
 	}
 
 	return nil

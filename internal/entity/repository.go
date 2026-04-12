@@ -3,7 +3,6 @@ package entity
 import (
 	"errors"
 	"strings"
-	"time"
 )
 
 type Repository struct {
@@ -11,7 +10,6 @@ type Repository struct {
 	Owner       string
 	Name        string
 	LastSeenTag string
-	CreatedAt   time.Time
 }
 
 type RepositoryParser struct{}

@@ -2,22 +2,12 @@ package persistent
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/umunevich/github-release-notification-api/internal/entity"
-	"github.com/umunevich/github-release-notification-api/internal/usecase/subscribe"
+	"github.com/umunevich/github-release-notification-api/internal/repository/persistent/repoerror"
 	"github.com/umunevich/github-release-notification-api/pkg/postgres"
 )
-
-var ErrNotFound = errors.New("not found")
-
-type Subscription struct {
-	Email     string
-	RepoID    string
-	Token     string
-	Confirmed bool
-}
 
 type SubscriptionRepo struct {
 	pg *postgres.Postgres
@@ -27,7 +17,7 @@ func NewSubscriptionRepo(pg *postgres.Postgres) *SubscriptionRepo {
 	return &SubscriptionRepo{pg: pg}
 }
 
-func (r *SubscriptionRepo) Create(ctx context.Context, sub subscribe.Subscription) error {
+func (r *SubscriptionRepo) Create(ctx context.Context, sub entity.Subscription) error {
 	query := `
 		INSERT INTO subscriptions (email, repository_id, token, confirmed)
 		VALUES ($1, $2, $3, $4)
@@ -35,18 +25,18 @@ func (r *SubscriptionRepo) Create(ctx context.Context, sub subscribe.Subscriptio
 
 	_, err := r.pg.Pool.Exec(ctx, query,
 		sub.Email,
-		sub.RepoID,
+		sub.RepositoryId,
 		sub.Token,
 		sub.Confirmed,
 	)
 	if err != nil {
-		return fmt.Errorf("SubscriptionRepo.Create: %w", err)
+		return repoerror.NotCreated(err, "SubscriptionRepo.Create")
 	}
 
 	return nil
 }
 
-func (r *SubscriptionRepo) Exists(ctx context.Context, email, repoID string) (bool, error) {
+func (r *SubscriptionRepo) Exists(ctx context.Context, email, repoId string) (bool, error) {
 	query := `
 		SELECT EXISTS (
 			SELECT 1
@@ -56,9 +46,9 @@ func (r *SubscriptionRepo) Exists(ctx context.Context, email, repoID string) (bo
 	`
 
 	var exists bool
-	err := r.pg.Pool.QueryRow(ctx, query, email, repoID).Scan(&exists)
+	err := r.pg.Pool.QueryRow(ctx, query, email, repoId).Scan(&exists)
 	if err != nil {
-		return false, fmt.Errorf("SubscriptionRepo.Exists: %w", err)
+		return false, repoerror.NotSelected(err, "SubscriptionRepo.Exists")
 	}
 
 	return exists, nil
@@ -73,11 +63,12 @@ func (r *SubscriptionRepo) ConfirmByToken(ctx context.Context, token string) err
 
 	cmd, err := r.pg.Pool.Exec(ctx, query, token)
 	if err != nil {
-		return fmt.Errorf("SubscriptionRepo.ConfirmByToken: %w", err)
+
+		return repoerror.NotUpdated(err, "SubscriptionRepo.ConfirmByToken")
 	}
 
 	if cmd.RowsAffected() == 0 {
-		return ErrNotFound
+		return repoerror.NotFound("subscription not found")
 	}
 
 	return nil
@@ -95,7 +86,7 @@ func (r *SubscriptionRepo) DeleteByToken(ctx context.Context, token string) erro
 	}
 
 	if cmd.RowsAffected() == 0 {
-		return ErrNotFound
+		return repoerror.NotFound("subscription not found")
 	}
 
 	return nil
@@ -112,7 +103,7 @@ func (r *SubscriptionRepo) GetByEmail(ctx context.Context, email string) ([]enti
 
 	rows, err := r.pg.Pool.Query(ctx, query, email)
 	if err != nil {
-		return nil, fmt.Errorf("SubscriptionRepo.GetByEmail: %w", err)
+		return nil, repoerror.NotSelected(err, "SubscriptionRepo.GetByEmail")
 	}
 	defer rows.Close()
 
@@ -124,14 +115,14 @@ func (r *SubscriptionRepo) GetByEmail(ctx context.Context, email string) ([]enti
 
 		err := rows.Scan(
 			&sub.Email,
-			&sub.RepoID,
+			&sub.RepositoryId,
 			&sub.Token,
 			&sub.Confirmed,
 			&owner,
 			&name,
 		)
 		if err != nil {
-			return nil, fmt.Errorf("scan: %w", err)
+			return nil, repoerror.ScanIssue(err, "SubscriptionRepo.GetByEmail")
 		}
 
 		subs = append(subs, sub)
@@ -149,7 +140,7 @@ func (r *SubscriptionRepo) GetConfirmedByRepo(ctx context.Context, repoID string
 
 	rows, err := r.pg.Pool.Query(ctx, query, repoID)
 	if err != nil {
-		return nil, fmt.Errorf("SubscriptionRepo.GetConfirmedByRepo: %w", err)
+		return nil, repoerror.NotSelected(err, "SubscriptionRepo.GetConfirmedByRepo")
 	}
 	defer rows.Close()
 
@@ -160,12 +151,12 @@ func (r *SubscriptionRepo) GetConfirmedByRepo(ctx context.Context, repoID string
 
 		err := rows.Scan(
 			&sub.Email,
-			&sub.RepoID,
+			&sub.RepositoryId,
 			&sub.Token,
 			&sub.Confirmed,
 		)
 		if err != nil {
-			return nil, fmt.Errorf("SubscriptionRepo scan: %w", err)
+			return nil, repoerror.ScanIssue(err, "SubscriptionRepo.GetConfirmedByRepo")
 		}
 
 		subs = append(subs, sub)
