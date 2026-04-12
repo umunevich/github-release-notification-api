@@ -10,7 +10,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 
 COPY . .
 
-# build binary (FIXED PATH)
+# build binary
 RUN --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=linux \
     go build -tags migrate -o /bin/app ./cmd/api
@@ -18,19 +18,15 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 
 FROM scratch
 
-# SSL certificates (required for GitHub API HTTPS)
-COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
-
 # app binary
 COPY --from=builder /bin/app /app
 
-# migrations (needed for startup migration tool)
+# migrations
 COPY --from=builder /app/migrations /migrations
 
-# optional config folder (only if you actually use it)
+# optional config folder
 COPY --from=builder /app/config /config
 
-# run as non-root (good practice, but optional for scratch)
 USER 1000:1000
 
 ENTRYPOINT ["/app"]
