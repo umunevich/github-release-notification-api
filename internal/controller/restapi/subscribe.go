@@ -24,12 +24,12 @@ func (h *Handler) Subscribe(w http.ResponseWriter, r *http.Request) {
 	decoder.DisallowUnknownFields()
 
 	if err := decoder.Decode(&req); err != nil {
-		response.WriteError(w, apperror.BadRequest("invalid request body"))
+		response.WriteError(w, apperror.BadRequest("Invalid request body"))
 		return
 	}
 
 	if req.Email == "" || req.Repository == "" {
-		response.WriteError(w, apperror.BadRequest("email and repository are required"))
+		response.WriteError(w, apperror.BadRequest("Email and repository are required"))
 		return
 	}
 
@@ -43,5 +43,7 @@ func (h *Handler) Subscribe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.WriteHeader(http.StatusOK)
+	response.WriteJSON(w, http.StatusOK, response.MessageResponse{
+		Message: "Subscription successful. Confirmation email sent.",
+	})
 }

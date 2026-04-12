@@ -18,7 +18,7 @@ const (
 )
 
 func (r *RepoError) Error() string {
-	return r.Message
+	return r.Code
 }
 
 func (r *RepoError) Unwrap() error {
@@ -59,7 +59,7 @@ func NotDeleted(err error, msg string) error {
 
 func NotFound(msg string) error {
 	return &RepoError{
-		Code:    CodeNotUpdated,
+		Code:    CodeNotFound,
 		Message: msg,
 	}
 }

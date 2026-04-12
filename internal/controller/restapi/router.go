@@ -19,7 +19,12 @@ type Handler struct {
 	getSubsUC     subscriptions.GetSubscriptions
 }
 
-func NewHandler(s subscribe.Subscribe, c confirm.Confirm, u unsubscribe.Unsubscribe, gs subscriptions.GetSubscriptions) *Handler {
+func NewHandler(
+	s subscribe.Subscribe,
+	c confirm.Confirm,
+	u unsubscribe.Unsubscribe,
+	gs subscriptions.GetSubscriptions,
+) *Handler {
 	return &Handler{
 		subscribeUC:   s,
 		confirmUC:     c,

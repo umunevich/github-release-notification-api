@@ -5,15 +5,16 @@ import (
 	"net/mail"
 
 	"github.com/google/uuid"
+	"github.com/umunevich/github-release-notification-api/internal/entity"
 	"github.com/umunevich/github-release-notification-api/internal/entity/apperror"
 )
 
 type RepositoryRepo interface {
-	FindOrCreate(ctx context.Context, repo Repository) (string, error)
+	FindOrCreate(ctx context.Context, repo entity.Repository) (string, error)
 }
 
 type SubscriptionRepo interface {
-	Create(ctx context.Context, sub Subscription) error
+	Create(ctx context.Context, sub entity.Subscription) error
 	Exists(ctx context.Context, email, repoID string) (bool, error)
 }
 
@@ -27,19 +28,6 @@ type RepoParser interface {
 
 type Mailer interface {
 	SendConfirmation(email, token string) error
-}
-
-type Repository struct {
-	Owner       string
-	Name        string
-	LastSeenTag string
-}
-
-type Subscription struct {
-	Email     string
-	RepoID    string
-	Token     string
-	Confirmed bool
 }
 
 type Subscribe struct {
@@ -73,52 +61,52 @@ type Command struct {
 
 func (uc *Subscribe) Execute(ctx context.Context, cmd Command) error {
 	if _, err := mail.ParseAddress(cmd.Email); err != nil {
-		return apperror.BadRequest("invalid email format")
+		return apperror.BadRequest("Invalid email format")
 	}
 
 	owner, name, err := uc.parser.Parse(cmd.Repo)
 	if err != nil {
-		return apperror.BadRequest("invalid repository format")
+		return apperror.BadRequest("Invalid repository format")
 	}
 
 	exists, err := uc.github.RepoExists(ctx, owner, name)
 	if err != nil {
-		return apperror.Internal(err, "github api error")
+		return apperror.Internal(err, "Github api error")
 	}
 	if !exists {
-		return apperror.NotFound("repository not found")
+		return apperror.NotFound("Repository not found on GitHub")
 	}
 
-	repoID, err := uc.repoRepo.FindOrCreate(ctx, Repository{
+	repoID, err := uc.repoRepo.FindOrCreate(ctx, entity.Repository{
 		Owner: owner,
 		Name:  name,
 	})
 	if err != nil {
-		return apperror.Internal(err, "failed to get or create repository")
+		return apperror.Internal(err, "Failed to get or create repository")
 	}
 
 	existsSub, err := uc.subRepo.Exists(ctx, cmd.Email, repoID)
 	if err != nil {
-		return apperror.Internal(err, "failed to check subscription")
+		return apperror.Internal(err, "Failed to check subscription")
 	}
 	if existsSub {
-		return apperror.Conflict("already subscribed")
+		return apperror.Conflict("Email already subscribed to this repository")
 	}
 
 	token := uuid.NewString()
 
-	err = uc.subRepo.Create(ctx, Subscription{
-		Email:     cmd.Email,
-		RepoID:    repoID,
-		Token:     token,
-		Confirmed: false,
+	err = uc.subRepo.Create(ctx, entity.Subscription{
+		Email:        cmd.Email,
+		RepositoryId: repoID,
+		Token:        token,
+		Confirmed:    false,
 	})
 	if err != nil {
-		return apperror.Internal(err, "failed to create subscription")
+		return apperror.Internal(err, "Failed to create subscription")
 	}
 
 	if err := uc.mailer.SendConfirmation(cmd.Email, token); err != nil {
-		return apperror.Internal(err, "failed to send confirmation email")
+		return apperror.Internal(err, "Failed to send confirmation email")
 	}
 
 	return nil

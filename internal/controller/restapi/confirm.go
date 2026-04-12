@@ -16,5 +16,7 @@ func (h *Handler) Confirm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.WriteHeader(http.StatusOK)
+	response.WriteJSON(w, http.StatusOK, response.MessageResponse{
+		Message: "Subscription confirmed successfully",
+	})
 }

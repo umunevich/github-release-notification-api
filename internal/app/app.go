@@ -106,7 +106,7 @@ func initUseCases(pg *postgres.Postgres, l logger.ZapLogger, cfg *config.Config)
 
 	return useCases{
 		subscribe:        subscribe.NewSubscribe(repositoryRepo, subscriptionRepo, githubRepo, repoParser, mailer),
-		confirm:          confirm.New(subscriptionRepo, repoParser, mailer),
+		confirm:          confirm.New(subscriptionRepo),
 		unsubscribe:      unsubscribe.New(subscriptionRepo),
 		getSubscriptions: subscriptions.New(subscriptionRepo),
 		scanner:          scanner,
@@ -114,7 +114,13 @@ func initUseCases(pg *postgres.Postgres, l logger.ZapLogger, cfg *config.Config)
 }
 
 func initServers(cfg *config.Config, l logger.ZapLogger, uc useCases) servers {
-	handler := restapi.NewHandler(*uc.subscribe, *uc.confirm, *uc.unsubscribe, *uc.getSubscriptions)
+	handler := restapi.NewHandler(
+		*uc.subscribe,
+		*uc.confirm,
+		*uc.unsubscribe,
+		*uc.getSubscriptions,
+	)
+
 	router := restapi.NewRouter(handler)
 
 	httpServer := httpserver.New(

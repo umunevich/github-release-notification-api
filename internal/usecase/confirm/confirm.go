@@ -3,68 +3,40 @@ package confirm
 import (
 	"context"
 
+	"github.com/google/uuid"
 	"github.com/umunevich/github-release-notification-api/internal/entity/apperror"
+	"github.com/umunevich/github-release-notification-api/internal/repository/persistent/repoerror"
 )
-
-type RepositoryRepo interface {
-	FindOrCreate(ctx context.Context, repo Repository) (string, error)
-}
 
 type SubscriptionRepo interface {
 	ConfirmByToken(ctx context.Context, token string) error
 }
 
-type RepoParser interface {
-	Parse(full string) (owner, name string, err error)
-}
-
-type Mailer interface {
-	SendConfirmation(email, token string) error
-}
-
-type Repository struct {
-	Owner       string
-	Name        string
-	LastSeenTag string
-}
-
-type Subscription struct {
-	Email     string
-	RepoID    string
-	Token     string
-	Confirmed bool
-}
-
 type Confirm struct {
-	repoRepo RepositoryRepo
-	subRepo  SubscriptionRepo
-	parser   RepoParser
-	mailer   Mailer
+	subRepo SubscriptionRepo
 }
 
-func New(
-	subRepo SubscriptionRepo,
-	parser RepoParser,
-	mailer Mailer,
-) *Confirm {
+func New(subRepo SubscriptionRepo) *Confirm {
 	return &Confirm{
 		subRepo: subRepo,
-		parser:  parser,
-		mailer:  mailer,
 	}
 }
 
 func (uc *Confirm) Execute(ctx context.Context, token string) error {
 	if token == "" {
-		return apperror.BadRequest("empty token")
+		return apperror.BadRequest("Empty token")
+	}
+
+	if err := uuid.Validate(token); err != nil {
+		return apperror.BadRequest("Invalid token")
 	}
 
 	err := uc.subRepo.ConfirmByToken(ctx, token)
 	if err != nil {
-		if err.Error() == "subscription not found" {
-			return apperror.NotFound("token not found")
+		if err.Error() == repoerror.CodeNotFound {
+			return apperror.NotFound("Token not found")
 		}
-		return apperror.Internal(err, "failed to confirm subscription")
+		return apperror.Internal(err, "Failed to confirm subscription")
 	}
 
 	return nil

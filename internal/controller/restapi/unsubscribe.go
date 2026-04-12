@@ -16,5 +16,7 @@ func (h *Handler) Unsubscribe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.WriteHeader(http.StatusOK)
+	response.WriteJSON(w, http.StatusOK, response.MessageResponse{
+		Message: "unsubscribed successfully",
+	})
 }

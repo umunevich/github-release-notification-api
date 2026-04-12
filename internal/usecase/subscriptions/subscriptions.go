@@ -22,12 +22,12 @@ func New(subRepo SubscriptionRepo) *GetSubscriptions {
 
 func (uc *GetSubscriptions) Execute(ctx context.Context, email string) ([]entity.Subscription, error) {
 	if _, err := mail.ParseAddress(email); err != nil {
-		return nil, apperror.BadRequest("invalid email")
+		return nil, apperror.BadRequest("Invalid email")
 	}
 
 	subs, err := uc.subRepo.GetByEmail(ctx, email)
 	if err != nil {
-		return nil, apperror.Internal(err, "failed to get subscriptions")
+		return nil, apperror.Internal(err, "Failed to get subscriptions")
 	}
 
 	return subs, nil

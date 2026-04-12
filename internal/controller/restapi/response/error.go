@@ -10,7 +10,6 @@ import (
 
 type errorResponse struct {
 	Error string `json:"error"`
-	Code  string `json:"code"`
 }
 
 func WriteError(w http.ResponseWriter, err error) {
@@ -23,7 +22,6 @@ func WriteError(w http.ResponseWriter, err error) {
 
 		_ = json.NewEncoder(w).Encode(errorResponse{
 			Error: appErr.Message,
-			Code:  appErr.Code,
 		})
 		return
 	}
@@ -32,7 +30,6 @@ func WriteError(w http.ResponseWriter, err error) {
 
 	_ = json.NewEncoder(w).Encode(errorResponse{
 		Error: "internal server error",
-		Code:  apperror.CodeInternal,
 	})
 }
 
