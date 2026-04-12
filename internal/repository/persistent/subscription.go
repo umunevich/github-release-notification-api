@@ -6,6 +6,7 @@ import (
 
 	"github.com/umunevich/github-release-notification-api/internal/entity"
 	"github.com/umunevich/github-release-notification-api/internal/repository/persistent/repoerror"
+	"github.com/umunevich/github-release-notification-api/internal/usecase/subscriptions"
 	"github.com/umunevich/github-release-notification-api/pkg/postgres"
 )
 
@@ -63,7 +64,6 @@ func (r *SubscriptionRepo) ConfirmByToken(ctx context.Context, token string) err
 
 	cmd, err := r.pg.Pool.Exec(ctx, query, token)
 	if err != nil {
-
 		return repoerror.NotUpdated(err, "SubscriptionRepo.ConfirmByToken")
 	}
 
@@ -92,10 +92,13 @@ func (r *SubscriptionRepo) DeleteByToken(ctx context.Context, token string) erro
 	return nil
 }
 
-func (r *SubscriptionRepo) GetByEmail(ctx context.Context, email string) ([]entity.Subscription, error) {
+func (r *SubscriptionRepo) GetByEmail(ctx context.Context, email string) ([]subscriptions.SubscriptionDTO, error) {
 	query := `
-		SELECT s.email, s.repository_id, s.token, s.confirmed,
-		       r.owner, r.name
+		SELECT 
+			s.email,
+			(r.owner || '/' || r.name) AS repo,
+			s.confirmed,
+			r.last_seen_tag
 		FROM subscriptions s
 		JOIN repositories r ON r.id = s.repository_id
 		WHERE s.email = $1 AND s.confirmed = true
@@ -107,19 +110,23 @@ func (r *SubscriptionRepo) GetByEmail(ctx context.Context, email string) ([]enti
 	}
 	defer rows.Close()
 
-	var subs []entity.Subscription
+	var subs []subscriptions.SubscriptionDTO
 
 	for rows.Next() {
-		var sub entity.Subscription
-		var owner, name string
+		var sub subscriptions.SubscriptionDTO
+
+		type SubscriptionDTO struct {
+			Email       string
+			Repo        string
+			Confirmed   bool
+			LastSeenTag string
+		}
 
 		err := rows.Scan(
 			&sub.Email,
-			&sub.RepositoryId,
-			&sub.Token,
+			&sub.Repo,
 			&sub.Confirmed,
-			&owner,
-			&name,
+			&sub.LastSeenTag,
 		)
 		if err != nil {
 			return nil, repoerror.ScanIssue(err, "SubscriptionRepo.GetByEmail")
